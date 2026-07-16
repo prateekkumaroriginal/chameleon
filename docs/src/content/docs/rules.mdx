@@ -18,15 +18,18 @@ Chameleon also tracks creation and update times internally so rules can be saved
 
 ## Domain Matching
 
-The domain field accepts a hostname, a URL-like value, or `*`.
+The domain field accepts a hostname, a URL-like value, `*`, or a regular expression when the **Regex** toggle is enabled.
 
 | Rule domain | Matches | Does not match |
 | --- | --- | --- |
 | `example.com` | `example.com`, `www.example.com`, `docs.example.com` | `another-example.com` |
 | `docs.example.com` | `docs.example.com`, `v1.docs.example.com` | `example.com` |
 | `*` | Any website hostname | Chrome internal pages |
+| Regex enabled: `^(?:.+\.)?medium\.com$` | `medium.com`, `blog.medium.com` | `notmedium.com` |
 
 If you paste a full URL, Chameleon extracts the hostname before matching. For example, `https://docs.example.com/path` becomes `docs.example.com`.
+
+When Regex is enabled, a tag appears inside the domain input so the matching mode stays visible. Regular expressions run against the page hostname case-insensitively. Include `^` and `$` when the expression should match the entire hostname. Invalid expressions cannot be saved.
 
 ## Enabled And Disabled Rules
 

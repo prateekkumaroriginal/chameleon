@@ -24,6 +24,9 @@ Chameleon matches exact hosts and subdomains:
 - `example.com` matches `example.com` and `docs.example.com`.
 - `docs.example.com` does not match `example.com`.
 - `*` matches normal website hostnames.
+- With Regex enabled, `^.+\.medium\.com$` matches Medium subdomains but not `medium.com` itself.
+
+The Regex tag inside the domain field confirms that regex matching is enabled. Invalid regular expressions cannot be saved.
 
 If a rule is not listed in the popup for the current site, the domain is usually wrong or the item is archived.
 

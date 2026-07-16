@@ -7,38 +7,8 @@ import {
   PALETTE_STYLE_PREFIX
 } from "@/config";
 import type { Palette } from "@/types/palette";
-
-interface CSSRuleData {
-  id: string;
-  name: string;
-  domain: string;
-  css: string;
-  enabled: boolean;
-  isArchived: boolean;
-  createdAt: number;
-  updatedAt: number;
-}
-
-function extractHostname(input: string): string {
-  let cleaned = input.trim();
-  if (cleaned.includes("://")) {
-    try {
-      return new URL(cleaned).hostname;
-    } catch {
-      cleaned = cleaned.split("://")[1] ?? cleaned;
-    }
-  }
-  cleaned = cleaned.split("/")[0];
-  cleaned = cleaned.split("?")[0];
-  cleaned = cleaned.split("#")[0];
-  return cleaned;
-}
-
-function domainMatches(tabHostname: string, ruleDomain: string): boolean {
-  if (ruleDomain === "*") return true;
-  const ruleHost = extractHostname(ruleDomain);
-  return tabHostname === ruleHost || tabHostname.endsWith("." + ruleHost);
-}
+import type { CSSRule } from "@/types/rule";
+import { domainMatches } from "@/lib/domain";
 
 function getStyleId(ruleId: string): string {
   return `${STYLE_ID_PREFIX}${ruleId}`;
@@ -61,7 +31,7 @@ function removeStyle(styleId: string): void {
   if (el) el.remove();
 }
 
-function injectRule(rule: CSSRuleData): void {
+function injectRule(rule: CSSRule): void {
   injectStyle(getStyleId(rule.id), rule.css);
 }
 
@@ -71,8 +41,8 @@ function removeRule(ruleId: string): void {
 
 async function applyRules(): Promise<void> {
   const result = await chrome.storage.local.get(STORAGE_KEY);
-  const rules: CSSRuleData[] =
-    (result[STORAGE_KEY] as CSSRuleData[] | undefined) ?? [];
+  const rules: CSSRule[] =
+    (result[STORAGE_KEY] as CSSRule[] | undefined) ?? [];
   const hostname = location.hostname;
 
   for (const rule of rules) {

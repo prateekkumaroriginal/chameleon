@@ -51,6 +51,7 @@ The domain field controls where a rule runs:
 - `docs.example.com` matches that host and its own subdomains.
 - `*` matches every website.
 - Full URLs are cleaned down to their hostname before matching.
+- Enable the **Regex** toggle for advanced matching. For example, `^(?:.+\.)?medium\.com$` matches `medium.com` and its subdomains.
 
 Use `*` carefully. A global CSS rule can affect unrelated sites.
 
