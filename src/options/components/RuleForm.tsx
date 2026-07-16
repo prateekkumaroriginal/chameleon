@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { CSSEditor } from "@/components/CSSEditor";
+import { DomainPatternInput } from "@/components/DomainPatternInput";
 
 interface RuleFormProps {
   name: string;
@@ -26,7 +27,7 @@ export function RuleForm({
   return (
     <div className="grid gap-6">
       {/* Name */}
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         <label htmlFor="rule-name" className="text-sm font-medium">
           Name
         </label>
@@ -39,22 +40,11 @@ export function RuleForm({
       </div>
 
       {/* Domain */}
-      <div className="space-y-2">
-        <label htmlFor="rule-domain" className="text-sm font-medium">
-          Domain
-        </label>
-        <Input
-          id="rule-domain"
-          placeholder="e.g. github.com"
-          value={domain}
-          onChange={(e) => onDomainChange(e.target.value)}
-          className="font-mono"
-        />
-        <p className="text-xs text-muted-foreground">
-          Use <code className="bg-muted px-1 rounded">*</code> to match all
-          domains
-        </p>
-      </div>
+      <DomainPatternInput
+        id="rule-domain"
+        value={domain}
+        onChange={onDomainChange}
+      />
 
       {/* Enabled */}
       <div className="flex items-center justify-between">

@@ -4,6 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { EditorHeader } from "@/options/components/EditorHeader";
 import { RuleForm } from "@/options/components/RuleForm";
 import { useDesignMode } from "@/hooks/useDesignMode";
+import { isValidDomainPattern } from "@/lib/domain";
 import * as storage from "@/services/storageService";
 
 export function RuleEditor() {
@@ -33,7 +34,7 @@ export function RuleEditor() {
   }, [id]);
 
   const handleSave = async () => {
-    if (!name.trim() || !domain.trim()) return;
+    if (!name.trim() || !isValidDomainPattern(domain)) return;
     setSaving(true);
     try {
       if (isNew) {
@@ -79,7 +80,7 @@ export function RuleEditor() {
       <EditorHeader
         isNew={isNew}
         saving={saving}
-        canSave={!!name.trim() && !!domain.trim()}
+        canSave={!!name.trim() && isValidDomainPattern(domain)}
         onBack={() => navigate("/")}
         onSave={handleSave}
         onArchive={isNew ? undefined : handleArchive}

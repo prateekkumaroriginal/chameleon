@@ -1,6 +1,6 @@
 import type { Palette, PaletteVariant } from "@/types/palette";
 import { PALETTES_STORAGE_KEY } from "@/config";
-import { domainMatches } from "@/services/storageService";
+import { domainMatches } from "@/lib/domain";
 import { generateId } from "@/lib/id";
 
 async function getAllPalettes(): Promise<Palette[]> {

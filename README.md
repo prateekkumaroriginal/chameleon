@@ -80,6 +80,7 @@ pnpm install
 
 # Build the extension
 pnpm build
+```
 
 ### Load in Chrome
 
@@ -140,6 +141,11 @@ pnpm build
 | `example.com` | `example.com`, `sub.example.com`, `a.b.example.com` |
 | `https://cdn.example.com` | `cdn.example.com` (protocol is stripped automatically) |
 | `*` | All websites |
+| Regex enabled: `^(?:.+\.)?medium\.com$` | `medium.com` and its subdomains |
+
+Enable the **Regex** toggle in the domain field to use a regular expression.
+Patterns are tested against the page hostname case-insensitively. Invalid
+expressions cannot be saved.
 
 ---
 

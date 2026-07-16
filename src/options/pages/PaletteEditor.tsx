@@ -8,7 +8,9 @@ import { Separator } from "@/components/ui/separator";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
 import { CSSEditor } from "@/components/CSSEditor";
+import { DomainPatternInput } from "@/components/DomainPatternInput";
 import { useDesignMode } from "@/hooks/useDesignMode";
+import { isValidDomainPattern } from "@/lib/domain";
 import type { PaletteVariant } from "@/types/palette";
 import * as paletteStorage from "@/services/paletteService";
 
@@ -44,7 +46,13 @@ export function PaletteEditor() {
   }, [id]);
 
   const handleSave = async () => {
-    if (!name.trim() || !domain.trim() || variants.length < 2) return;
+    if (
+      !name.trim() ||
+      !isValidDomainPattern(domain) ||
+      variants.length < 2
+    ) {
+      return;
+    }
     setSaving(true);
     try {
       if (isNew) {
@@ -117,7 +125,8 @@ export function PaletteEditor() {
     );
   }
 
-  const canSave = !!name.trim() && !!domain.trim() && variants.length >= 2;
+  const canSave =
+    !!name.trim() && isValidDomainPattern(domain) && variants.length >= 2;
 
   return (
     <div className="space-y-6">
@@ -146,7 +155,7 @@ export function PaletteEditor() {
       {/* Form fields */}
       <div className="grid gap-6">
         {/* Name */}
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <label htmlFor="palette-name" className="text-sm font-medium">
             Name
           </label>
@@ -159,22 +168,11 @@ export function PaletteEditor() {
         </div>
 
         {/* Domain */}
-        <div className="space-y-2">
-          <label htmlFor="palette-domain" className="text-sm font-medium">
-            Domain
-          </label>
-          <Input
-            id="palette-domain"
-            placeholder="e.g. github.com"
-            value={domain}
-            onChange={(e) => setDomain(e.target.value)}
-            className="font-mono"
-          />
-          <p className="text-xs text-muted-foreground">
-            Use <code className="bg-muted px-1 rounded">*</code> to match all
-            domains
-          </p>
-        </div>
+        <DomainPatternInput
+          id="palette-domain"
+          value={domain}
+          onChange={setDomain}
+        />
 
         {/* Enabled */}
         <div className="flex items-center justify-between">

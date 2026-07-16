@@ -1,29 +1,7 @@
 import type { CSSRule } from "@/types/rule";
 import { STORAGE_KEY } from "@/config";
 import { generateId } from "@/lib/id";
-
-/**
- * Extracts just the hostname from a domain string that may contain
- * a protocol, path, or other URL parts.
- */
-export function extractHostname(input: string): string {
-  let cleaned = input.trim();
-  // If it looks like a URL, parse it
-  if (cleaned.includes("://")) {
-    try {
-      return new URL(cleaned).hostname;
-    } catch {
-      // strip protocol manually as fallback
-      cleaned = cleaned.split("://")[1] ?? cleaned;
-    }
-  }
-  // Remove any trailing path/query
-  cleaned = cleaned.split("/")[0];
-  cleaned = cleaned.split("?")[0];
-  cleaned = cleaned.split("#")[0];
-  return cleaned;
-}
-
+import { domainMatches } from "@/lib/domain";
 
 async function getAllRules(): Promise<CSSRule[]> {
   const result = await chrome.storage.local.get(STORAGE_KEY);
@@ -42,13 +20,6 @@ export async function getRules(): Promise<CSSRule[]> {
 export async function getArchivedRules(): Promise<CSSRule[]> {
   const all = await getAllRules();
   return all.filter((r) => r.isArchived);
-}
-
-export function domainMatches(tabHostname: string, ruleDomain: string): boolean {
-  if (ruleDomain === "*") return true;
-  const ruleHost = extractHostname(ruleDomain);
-  // Exact match or subdomain match (e.g. rule "example.com" matches "sub.example.com")
-  return tabHostname === ruleHost || tabHostname.endsWith("." + ruleHost);
 }
 
 export async function getRulesByDomain(domain: string): Promise<CSSRule[]> {
