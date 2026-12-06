@@ -1,9 +1,12 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Link } from "react-router-dom";
+import { Bot } from "lucide-react";
 import { HomePage } from "./pages/HomePage";
 import { RuleEditor } from "./pages/RuleEditor";
 import { ArchivedList } from "./pages/ArchivedList";
 import { PaletteEditor } from "./pages/PaletteEditor";
 import { ArchivedPalettesList } from "./pages/ArchivedPalettesList";
+import { McpPage } from "./pages/McpPage";
+import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useDesignMode } from "@/hooks/useDesignMode";
 import { cn } from "@/lib/utils";
@@ -21,6 +24,11 @@ export function Options() {
           <img src={iconUrl} alt="Chameleon Logo" className="h-6 w-6 object-contain" />
           <h1 className="text-xl font-bold">{APP_NAME}</h1>
           <div className="flex-1" />
+          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Connect an AI agent (MCP)" title="Connect an AI agent (MCP)" asChild>
+            <Link to="/mcp">
+              <Bot className="size-4" />
+            </Link>
+          </Button>
           <ThemeToggle />
         </div>
       </header>
@@ -39,6 +47,7 @@ export function Options() {
           <Route path="/palettes/new" element={<PaletteEditor />} />
           <Route path="/palettes/edit/:id" element={<PaletteEditor />} />
           <Route path="/palettes/archived" element={<ArchivedPalettesList />} />
+          <Route path="/mcp" element={<McpPage />} />
         </Routes>
       </main>
     </div>

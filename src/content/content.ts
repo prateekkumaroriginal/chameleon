@@ -4,11 +4,13 @@ import {
   STORAGE_KEY,
   PALETTES_STORAGE_KEY,
   STYLE_ID_PREFIX,
-  PALETTE_STYLE_PREFIX
+  PALETTE_STYLE_PREFIX,
+  MCP_PAGE_MESSAGE,
 } from "@/config";
 import type { Palette } from "@/types/palette";
 import type { CSSRule } from "@/types/rule";
 import { domainMatches } from "@/lib/domain";
+import { handlePageRequest, type PageRequest } from "@/lib/page-inspect";
 
 function getStyleId(ruleId: string): string {
   return `${STYLE_ID_PREFIX}${ruleId}`;
@@ -96,4 +98,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
       applyPalettes();
     }
   }
+});
+
+// Answer the MCP page tools. The service worker only asks while the user allows page reading,
+// and only for the active tab. Form values and script contents are never returned.
+chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+  if (message?.type !== MCP_PAGE_MESSAGE) return;
+  respond(handlePageRequest(message.request as PageRequest));
 });
