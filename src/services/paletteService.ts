@@ -3,13 +3,44 @@ import { PALETTES_STORAGE_KEY } from "@/config";
 import { domainMatches } from "@/lib/domain";
 import { generateId } from "@/lib/id";
 
-async function getAllPalettes(): Promise<Palette[]> {
+export async function getAllPalettes(): Promise<Palette[]> {
   const result = await chrome.storage.local.get(PALETTES_STORAGE_KEY);
   return (result[PALETTES_STORAGE_KEY] as Palette[] | undefined) ?? [];
 }
 
-async function setAllPalettes(palettes: Palette[]): Promise<void> {
+/** Writes the whole list. Only call while holding the palettes lock. */
+export async function writeAllPalettes(palettes: Palette[]): Promise<void> {
   await chrome.storage.local.set({ [PALETTES_STORAGE_KEY]: palettes });
+}
+
+export type PalettesUpdate<T> = { palettes?: Palette[]; result: T };
+
+/**
+ * Reads, changes and writes the palettes inside a lock shared by every extension page and the
+ * service worker, so an agent's write and a UI save can't overwrite each other.
+ * Return no `palettes` to skip the write. A thrown error saves nothing.
+ */
+export async function updateAllPalettes<T>(
+  update: (palettes: Palette[]) => PalettesUpdate<T>
+): Promise<T> {
+  return await navigator.locks.request(PALETTES_STORAGE_KEY, async () => {
+    const next = update(await getAllPalettes());
+    if (next.palettes) await writeAllPalettes(next.palettes);
+    return next.result;
+  });
+}
+
+function changePalette(
+  id: string,
+  change: (palette: Palette) => Palette
+): Promise<Palette | undefined> {
+  return updateAllPalettes((all) => {
+    const index = all.findIndex((p) => p.id === id);
+    if (index === -1) return { result: undefined };
+    const next = [...all];
+    next[index] = change(all[index]);
+    return { palettes: next, result: next[index] };
+  });
 }
 
 export async function getPalettes(): Promise<Palette[]> {
@@ -35,7 +66,6 @@ export async function getPaletteById(id: string): Promise<Palette | undefined> {
 export async function savePalette(
   data: Omit<Palette, "id" | "createdAt" | "updatedAt" | "isArchived">
 ): Promise<Palette> {
-  const all = await getAllPalettes();
   const now = Date.now();
   const newPalette: Palette = {
     ...data,
@@ -48,34 +78,32 @@ export async function savePalette(
     createdAt: now,
     updatedAt: now,
   };
-  all.push(newPalette);
-  await setAllPalettes(all);
-  return newPalette;
+  return updateAllPalettes((all) => ({
+    palettes: [...all, newPalette],
+    result: newPalette,
+  }));
 }
 
 export async function updatePalette(
   id: string,
   updates: Partial<Pick<Palette, "name" | "domain" | "enabled" | "activeVariantId" | "variants">>
 ): Promise<Palette | undefined> {
-  const all = await getAllPalettes();
-  const index = all.findIndex((p) => p.id === id);
-  if (index === -1) return undefined;
-
   // If variants are being updated, ensure each has an ID
-  if (updates.variants) {
-    updates.variants = updates.variants.map((v) => ({
-      ...v,
-      id: v.id || generateId(),
-    }));
-  }
+  const changes = updates.variants
+    ? {
+        ...updates,
+        variants: updates.variants.map((v) => ({
+          ...v,
+          id: v.id || generateId(),
+        })),
+      }
+    : updates;
 
-  all[index] = {
-    ...all[index],
-    ...updates,
+  return changePalette(id, (palette) => ({
+    ...palette,
+    ...changes,
     updatedAt: Date.now(),
-  };
-  await setAllPalettes(all);
-  return all[index];
+  }));
 }
 
 export async function setActiveVariant(
@@ -92,38 +120,28 @@ export async function togglePalette(
   return updatePalette(id, { enabled });
 }
 
-export async function archivePalette(id: string): Promise<void> {
-  const all = await getAllPalettes();
-  const index = all.findIndex((p) => p.id === id);
-  if (index === -1) return;
+export function archivedPalette(palette: Palette, now = Date.now()): Palette {
+  return { ...palette, isArchived: true, enabled: false, updatedAt: now };
+}
 
-  all[index] = {
-    ...all[index],
-    isArchived: true,
-    enabled: false,
-    updatedAt: Date.now(),
-  };
-  await setAllPalettes(all);
+/** Restored palettes come back turned off. */
+export function restoredPalette(palette: Palette, now = Date.now()): Palette {
+  return { ...palette, isArchived: false, enabled: false, updatedAt: now };
+}
+
+export async function archivePalette(id: string): Promise<void> {
+  await changePalette(id, (palette) => archivedPalette(palette));
 }
 
 export async function restorePalette(id: string): Promise<void> {
-  const all = await getAllPalettes();
-  const index = all.findIndex((p) => p.id === id);
-  if (index === -1) return;
-
-  all[index] = {
-    ...all[index],
-    isArchived: false,
-    enabled: false,
-    updatedAt: Date.now(),
-  };
-  await setAllPalettes(all);
+  await changePalette(id, (palette) => restoredPalette(palette));
 }
 
 export async function deletePalette(id: string): Promise<void> {
-  const all = await getAllPalettes();
-  const filtered = all.filter((p) => p.id !== id);
-  await setAllPalettes(filtered);
+  await updateAllPalettes((all) => ({
+    palettes: all.filter((p) => p.id !== id),
+    result: undefined,
+  }));
 }
 
 /** Helper to create empty variant stubs for new palettes */
