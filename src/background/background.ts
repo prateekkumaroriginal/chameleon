@@ -1,7 +1,11 @@
 // Chameleon background service worker
-// Minimal — content script is registered via manifest for <all_urls>
-// This worker just ensures the extension lifecycle stays active
+// CSS injection is handled by the content script registered in the manifest.
+// The worker also bridges the optional local MCP server to extension storage.
+
+import { startMcpBridge } from "./mcpBridge";
 
 chrome.runtime.onInstalled.addListener(() => {
   console.log("Chameleon extension installed");
 });
+
+startMcpBridge();

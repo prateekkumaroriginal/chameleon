@@ -28,6 +28,7 @@
 - **Real-Time Updates** — CSS changes apply instantly without page reload
 - **Wildcard Matching** — Use `*` as domain to apply CSS globally across all sites
 - **Subdomain Support** — A rule for `example.com` also matches `sub.example.com`
+- **MCP Server** — Let AI agents like Claude manage rules and palettes through the Model Context Protocol
 
 ---
 
@@ -147,6 +148,19 @@ Enable the **Regex** toggle in the domain field to use a regular expression.
 Patterns are tested against the page hostname case-insensitively. Invalid
 expressions cannot be saved.
 
+## MCP Server
+
+Chameleon includes an optional local [MCP](https://modelcontextprotocol.io) server, so agents such as Claude Code can list, create, and edit rules and palettes, and see the active tab.
+
+```bash
+pnpm build      # extension, then reload dist/ in chrome://extensions
+pnpm build:mcp  # MCP server -> dist-mcp/chameleon-mcp.js
+
+claude mcp add chameleon -- node /path/to/chameleon/dist-mcp/chameleon-mcp.js
+```
+
+Then turn on **Agent access (MCP)** in the options page header; it is off by default. The server listens on `ws://127.0.0.1:47821` and accepts only the extension's connection. Keep Chrome open while the agent works. See the docs' MCP Server page for every tool and the JSON config for other clients.
+
 ---
 
 # 🧩 Permissions
@@ -157,6 +171,7 @@ expressions cannot be saved.
 | `activeTab` | Read the current tab's URL for domain matching |
 | `tabs` | Query tab info from the popup |
 | `scripting` | Programmatic script injection support |
+| `alarms` | Reconnect to the local MCP server when it starts |
 
 ---
 
