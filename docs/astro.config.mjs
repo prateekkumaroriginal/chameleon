@@ -37,6 +37,12 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Integrations',
+          items: [
+            { label: 'MCP Server', link: '/mcp/' },
+          ],
+        },
+        {
           label: 'Help',
           items: [
             { label: 'Troubleshooting', link: '/troubleshooting/' },

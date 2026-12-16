@@ -5,6 +5,7 @@ import { ArchivedList } from "./pages/ArchivedList";
 import { PaletteEditor } from "./pages/PaletteEditor";
 import { ArchivedPalettesList } from "./pages/ArchivedPalettesList";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { McpToggle } from "@/components/McpToggle";
 import { useDesignMode } from "@/hooks/useDesignMode";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config";
@@ -21,6 +22,7 @@ export function Options() {
           <img src={iconUrl} alt="Chameleon Logo" className="h-6 w-6 object-contain" />
           <h1 className="text-xl font-bold">{APP_NAME}</h1>
           <div className="flex-1" />
+          <McpToggle />
           <ThemeToggle />
         </div>
       </header>
