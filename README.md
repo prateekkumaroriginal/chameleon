@@ -150,16 +150,18 @@ expressions cannot be saved.
 
 ## MCP Server
 
-Chameleon includes an optional local [MCP](https://modelcontextprotocol.io) server, so agents such as Claude Code can list, create, and edit rules and palettes, and see the active tab.
+Let an AI agent, such as Claude Code, Codex, or Cursor, manage your rules and palettes through the [Model Context Protocol](https://modelcontextprotocol.io). Any client that supports Streamable HTTP servers works.
+
+1. On the options page, click **Agents** in the header and turn on **MCP server**.
+2. Click **Copy prompt and download setup file**, then paste the prompt into your agent. It installs the helper and adds Chameleon to its own configuration. Keep the Agents page open until it finishes.
+
+To do it yourself, run the downloaded file with [Node.js](https://nodejs.org) 20 or newer, then copy your agent's configuration from the same page:
 
 ```bash
-pnpm build      # extension, then reload dist/ in chrome://extensions
-pnpm build:mcp  # MCP server -> dist-mcp/chameleon-mcp.js
-
-claude mcp add chameleon -- node /path/to/chameleon/dist-mcp/chameleon-mcp.js
+node ~/Downloads/chameleon-mcp-setup.mjs
 ```
 
-Then turn on **Agent access (MCP)** in the options page header; it is off by default. The server listens on `ws://127.0.0.1:47821` and accepts only the extension's connection. Keep Chrome open while the agent works. See the docs' MCP Server page for every tool and the JSON config for other clients.
+Run the setup file again after updating Chameleon, or with `--uninstall` to remove the helper. The server runs at `http://127.0.0.1:46821/mcp` while Chrome is open. It requires the access token shown on the page and rejects requests from web pages. See the docs' MCP Server page for every tool.
 
 ---
 
@@ -171,7 +173,7 @@ Then turn on **Agent access (MCP)** in the options page header; it is off by def
 | `activeTab` | Read the current tab's URL for domain matching |
 | `tabs` | Query tab info from the popup |
 | `scripting` | Programmatic script injection support |
-| `alarms` | Reconnect to the local MCP server when it starts |
+| `nativeMessaging` | Start the optional local MCP helper |
 
 ---
 

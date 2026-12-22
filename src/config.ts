@@ -26,14 +26,35 @@ export const DOMAIN_REGEX_PREFIX = "regex:";
 export const DOMAIN_REGEX_FLAGS = "i";
 export const DOMAIN_REGEX_EXAMPLE = String.raw`^(?:.+\.)?medium\.com$`;
 
-// MCP bridge: the local MCP server listens here and the extension connects to it.
+// MCP: Chrome starts a small Node helper through native messaging. The helper
+// serves MCP over HTTP on localhost and relays tool calls to the extension.
 export const MCP_SERVER_NAME = "chameleon";
-export const MCP_BRIDGE_HOST = "127.0.0.1";
-export const MCP_BRIDGE_PORT = 47821;
-export const MCP_ENABLED_STORAGE_KEY = "chameleon_mcp_enabled";
-export const MCP_BRIDGE_ALLOWED_ORIGIN_PREFIX = "chrome-extension://";
-export const MCP_BRIDGE_RECONNECT_ALARM = "chameleon-mcp-reconnect";
-export const MCP_BRIDGE_RECONNECT_MINUTES = 0.5;
-export const MCP_BRIDGE_KEEPALIVE_MS = 20_000;
-export const MCP_BRIDGE_REQUEST_TIMEOUT_MS = 10_000;
-export const MCP_BRIDGE_CONNECT_WAIT_MS = 35_000;
+export const MCP_HOST_NAME = "com.chameleon.mcp";
+/** Bump when the extension and helper messages change incompatibly. */
+export const MCP_BRIDGE_PROTOCOL = 1;
+export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+export const MCP_HTTP_HOST = "127.0.0.1";
+export const MCP_HTTP_PATH = "/mcp";
+export const MCP_DEFAULT_PORT = 46821;
+export const MCP_MIN_PORT = 1024;
+export const MCP_MAX_PORT = 65535;
+export const MCP_TOKEN_BYTES = 24;
+export const MCP_MAX_BODY_BYTES = 32 * 1024 * 1024;
+export const MCP_CALL_TIMEOUT_MS = 60_000;
+/** A restarted helper waits this long for the previous one to free the port. */
+export const MCP_LISTEN_RETRY_MS = 250;
+export const MCP_LISTEN_ATTEMPTS = 8;
+/** Chrome rejects helper-to-extension messages over 1 MB. */
+export const MCP_NATIVE_MESSAGE_LIMIT = 1024 * 1024 - 1024;
+/** Stays below the limit even when every character needs 3 UTF-8 bytes. */
+export const MCP_NATIVE_CHUNK_SIZE = 256 * 1024;
+export const MCP_SETTINGS_STORAGE_KEY = "chameleon_mcp_settings";
+export const MCP_STATUS_STORAGE_KEY = "chameleon_mcp_status";
+export const MCP_RECONNECT_MESSAGE = "chameleon-mcp-reconnect";
+export const MCP_SETUP_POLL_MS = 2_000;
+export const MCP_SETUP_FILE = "chameleon-mcp-setup.mjs";
+export const MCP_SETUP_GLOBAL = "__chameleonMcpSetup";
+export const MCP_INSTALLER_PATH = "mcp/install.mjs";
+export const MCP_HELPER_PATH = "mcp/host.mjs";
+
+export const COPY_FEEDBACK_MS = 1_500;
