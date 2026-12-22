@@ -1,11 +1,13 @@
-import { Routes, Route } from "react-router-dom";
+import { Link, Routes, Route } from "react-router-dom";
+import { Bot } from "lucide-react";
 import { HomePage } from "./pages/HomePage";
 import { RuleEditor } from "./pages/RuleEditor";
 import { ArchivedList } from "./pages/ArchivedList";
 import { PaletteEditor } from "./pages/PaletteEditor";
 import { ArchivedPalettesList } from "./pages/ArchivedPalettesList";
+import { AgentsPage } from "./pages/AgentsPage";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { McpToggle } from "@/components/McpToggle";
+import { Button } from "@/components/ui/button";
 import { useDesignMode } from "@/hooks/useDesignMode";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config";
@@ -22,7 +24,12 @@ export function Options() {
           <img src={iconUrl} alt="Chameleon Logo" className="h-6 w-6 object-contain" />
           <h1 className="text-xl font-bold">{APP_NAME}</h1>
           <div className="flex-1" />
-          <McpToggle />
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/agents">
+              <Bot />
+              Agents
+            </Link>
+          </Button>
           <ThemeToggle />
         </div>
       </header>
@@ -41,6 +48,7 @@ export function Options() {
           <Route path="/palettes/new" element={<PaletteEditor />} />
           <Route path="/palettes/edit/:id" element={<PaletteEditor />} />
           <Route path="/palettes/archived" element={<ArchivedPalettesList />} />
+          <Route path="/agents" element={<AgentsPage />} />
         </Routes>
       </main>
     </div>

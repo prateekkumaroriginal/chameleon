@@ -3,51 +3,41 @@ title: MCP Server
 description: Let AI agents read and manage Chameleon rules and palettes through the Model Context Protocol.
 ---
 
-Chameleon ships an optional [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. With it, an MCP client such as Claude Code or Claude Desktop can list, create, and edit your rules and palettes, and see which page you have open. Changes apply to open tabs right away, the same as edits made in the options page.
+Chameleon includes an optional [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. With it, an AI agent such as Claude Code, Codex, or Cursor can list, create, and edit your rules and palettes, and see which page you have open. Changes apply to open tabs right away, the same as edits made in the options page.
 
 ## How It Connects
 
-The MCP server is a small Node program that runs on your computer. It listens on `ws://127.0.0.1:47821`, and the extension's background worker connects to it. Nothing leaves your machine.
+Chrome extensions cannot accept connections, so a small Node.js helper does it for them. When you turn the MCP server on, Chrome starts the helper through native messaging. The helper serves MCP at `http://127.0.0.1:46821/mcp` and passes tool calls to the extension.
 
-- Agent access is off by default. The extension only connects after you turn on **Agent access (MCP)** in the options page header, and it disconnects when you turn it off.
-- The server accepts only connections from a `chrome-extension://` origin, so websites cannot connect to it.
-- When no server is running, the extension retries about every 30 seconds. The first tool call after the server starts can take up to 30 seconds while the extension connects.
-- Only one Chameleon MCP server can run at a time, because they all share the same port.
+- The server is off by default. It runs while Chrome is open and stops when you turn it off.
+- It listens only on your own computer, requires an access token, and rejects requests from web pages.
+- Several agents can use it at the same time.
 
 ## Setup
 
-1. Build the extension and the MCP server from source:
+1. Open Chameleon's options page, click **Agents** in the header, and turn on **MCP server**.
+2. Click **Copy prompt and download setup file**, then paste the prompt into your agent. The agent runs the setup file and adds Chameleon to its own configuration. Keep the Agents page open until it finishes.
+
+### Set It Up Yourself
+
+1. Click **Download setup file** and run it with [Node.js](https://nodejs.org) 20 or newer:
 
    ```bash
-   pnpm install
-   pnpm build
-   pnpm build:mcp
+   node ~/Downloads/chameleon-mcp-setup.mjs
    ```
 
-2. Load (or reload) the `dist/` folder in `chrome://extensions/`. The MCP bridge needs the `alarms` permission, which this build adds.
-3. Open Chameleon's options page and turn on **Agent access (MCP)** in the header.
-4. Add the server to your MCP client, using the absolute path to your clone.
+   On Windows, run `node "$HOME\Downloads\chameleon-mcp-setup.mjs"` in PowerShell.
 
-   Claude Code:
+2. Wait for the status to change to **Running at** `http://127.0.0.1:46821/mcp`.
+3. Choose your agent on the Agents page and copy its configuration, which includes the access token.
 
-   ```bash
-   claude mcp add chameleon -- node /path/to/chameleon/dist-mcp/chameleon-mcp.js
-   ```
+The setup file registers the helper for the Chrome, Chromium, Edge, Brave, and Vivaldi installations it finds. For a browser started with `--user-data-dir`, add `--browser-dir <that folder>`.
 
-   Claude Desktop and other clients that use JSON config:
+Run a newly downloaded setup file after updating Chameleon. To remove the helper, run the file with `--uninstall`, plus any `--browser-dir` options you installed it with.
 
-   ```json
-   {
-     "mcpServers": {
-       "chameleon": {
-         "command": "node",
-         "args": ["/path/to/chameleon/dist-mcp/chameleon-mcp.js"]
-       }
-     }
-   }
-   ```
+### Upgrading From the Earlier MCP Server
 
-5. Keep Chrome open with Chameleon enabled while the agent works.
+The earlier server, `dist-mcp/chameleon-mcp.js`, no longer works with the extension. Remove it from your agent, for example with `claude mcp remove chameleon`, then follow the setup above.
 
 ## Tools
 
@@ -74,5 +64,8 @@ Domains follow the same rules as the options page: a hostname, `*` for every sit
 
 ## Troubleshooting
 
-- **"The Chameleon extension is not connected"**: check that Chrome is open, Chameleon is enabled and reloaded after building, and **Agent access (MCP)** is on in the options page. Then try again.
-- **"Could not listen on port 47821"**: another Chameleon MCP server is already running, maybe in another agent session. Stop it, then restart your client's server.
+- **"Chrome could not start the Chameleon MCP helper"**: download and run the setup file, then return to the Agents page.
+- **"The installed MCP helper does not match this version of Chameleon"**: download the setup file again and run it.
+- **"Port 46821 is already in use"**: another program or browser profile is using the port. Save a different port on the Agents page, then update your agent's configuration.
+- **The agent gets a 401 error**: its access token is out of date. Copy the configuration from the Agents page again.
+- **The agent cannot connect**: check that Chrome is open and the Agents page shows **Running**.

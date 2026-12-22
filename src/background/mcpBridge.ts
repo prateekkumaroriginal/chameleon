@@ -1,103 +1,118 @@
-// Connects the background worker to the local Chameleon MCP server while the
-// user has turned agent access on in the options page. The server listens on
-// localhost; the extension is the client because extensions cannot accept
-// connections. An alarm retries the connection and wakes the worker, and a
-// ping keeps the worker alive while connected.
+// Runs the MCP helper while the user has agent access turned on. Chrome starts
+// the helper through native messaging; it serves MCP on localhost and sends tool
+// calls back over the native port.
 
 import {
-  MCP_BRIDGE_HOST,
-  MCP_BRIDGE_KEEPALIVE_MS,
-  MCP_BRIDGE_PORT,
-  MCP_BRIDGE_RECONNECT_ALARM,
-  MCP_BRIDGE_RECONNECT_MINUTES,
-  MCP_ENABLED_STORAGE_KEY,
+  MCP_BRIDGE_PROTOCOL,
+  MCP_HOST_NAME,
+  MCP_RECONNECT_MESSAGE,
+  MCP_SETTINGS_STORAGE_KEY,
 } from "@/config";
 import {
-  isBridgeMethod,
-  type BridgeResponse,
-  type ExtensionToServerMessage,
+  createChunkAssembler,
+  type ExtensionToHostMessage,
+  type HostToExtensionMessage,
 } from "@/mcp/protocol";
-import { handleBridgeRequest } from "./mcpHandlers";
+import { getMcpSettings, setMcpStatus, type McpStatus } from "@/mcp/settings";
+import { callMcpTool, MCP_INSTRUCTIONS, MCP_TOOLS } from "./mcpTools";
 
-let socket: WebSocket | null = null;
-let keepAliveTimer: ReturnType<typeof setInterval> | undefined;
+const SETUP_HINT =
+  "Download and run the setup file shown on this page. Chameleon connects automatically while this page is open.";
 
-function send(ws: WebSocket, message: ExtensionToServerMessage): void {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+let host: chrome.runtime.Port | null = null;
+let queue: Promise<void> = Promise.resolve();
+
+function stop(): void {
+  const current = host;
+  host = null;
+  current?.disconnect();
 }
 
-async function handleMessage(ws: WebSocket, data: unknown): Promise<void> {
-  if (typeof data !== "string") return;
+/** A quiet attempt keeps the current error visible while the Agents page polls for setup. */
+async function connect(quiet: boolean): Promise<void> {
+  stop();
+  const settings = await getMcpSettings();
+  if (!settings.enabled || !settings.token) return setMcpStatus({ state: "off" });
+  if (!quiet) await setMcpStatus({ state: "starting" });
 
-  let message: { type?: unknown; id?: unknown; method?: unknown; params?: unknown };
-  try {
-    message = JSON.parse(data);
-  } catch {
-    return;
-  }
-  if (message.type !== "request" || typeof message.id !== "number") return;
-
-  const response: BridgeResponse = { type: "response", id: message.id, ok: true };
-  try {
-    if (!isBridgeMethod(message.method)) {
-      throw new Error(`Unknown method "${String(message.method)}"`);
-    }
-    const params =
-      typeof message.params === "object" && message.params !== null
-        ? (message.params as Record<string, unknown>)
-        : {};
-    response.result = (await handleBridgeRequest(message.method, params)) ?? null;
-  } catch (error) {
-    response.ok = false;
-    response.error = error instanceof Error ? error.message : String(error);
-  }
-  send(ws, response);
-}
-
-function connect(): void {
-  if (socket && socket.readyState <= WebSocket.OPEN) return;
-
-  const ws = new WebSocket(`ws://${MCP_BRIDGE_HOST}:${MCP_BRIDGE_PORT}`);
-  socket = ws;
-
-  ws.onopen = () => {
-    clearInterval(keepAliveTimer);
-    keepAliveTimer = setInterval(() => send(ws, { type: "ping" }), MCP_BRIDGE_KEEPALIVE_MS);
+  // The open native port also keeps this worker alive while MCP is on.
+  const port = chrome.runtime.connectNative(MCP_HOST_NAME);
+  host = port;
+  const assemble = createChunkAssembler();
+  const post = (message: ExtensionToHostMessage) => {
+    if (host === port) port.postMessage(message);
   };
-  ws.onmessage = (event) => void handleMessage(ws, event.data);
-  ws.onclose = () => {
-    if (socket === ws) socket = null;
-    clearInterval(keepAliveTimer);
+  const fail = (status: Extract<McpStatus, { state: "error" }>) => {
+    if (host !== port) return;
+    stop();
+    void setMcpStatus(status);
   };
-  // Errors are expected whenever no MCP server is running; onclose cleans up.
-  ws.onerror = () => {};
-}
 
-function setEnabled(enabled: boolean): void {
-  if (enabled) {
-    chrome.alarms.create(MCP_BRIDGE_RECONNECT_ALARM, {
-      periodInMinutes: MCP_BRIDGE_RECONNECT_MINUTES,
+  port.onDisconnect.addListener(() => {
+    const reason = chrome.runtime.lastError?.message ?? "The MCP helper stopped.";
+    const setupNeeded = /not found|forbidden/i.test(reason);
+    fail({
+      state: "error",
+      message: setupNeeded
+        ? `Chrome could not start the Chameleon MCP helper (${reason}) ${SETUP_HINT}`
+        : reason,
+      setupNeeded,
     });
-    connect();
-  } else {
-    chrome.alarms.clear(MCP_BRIDGE_RECONNECT_ALARM);
-    socket?.close();
-    socket = null;
-  }
+  });
+  port.onMessage.addListener((raw: HostToExtensionMessage) => {
+    const message = (raw.type === "chunk" ? assemble(raw) : raw) as
+      | HostToExtensionMessage
+      | undefined;
+    if (!message) return;
+    if (message.type === "call") {
+      void callMcpTool(message.name, message.arguments).then((result) =>
+        post({ type: "result", id: message.id, result })
+      );
+    } else if (message.type === "status") {
+      if (message.protocol !== MCP_BRIDGE_PROTOCOL) {
+        fail({
+          state: "error",
+          message: `The installed MCP helper does not match this version of Chameleon. ${SETUP_HINT}`,
+          setupNeeded: true,
+        });
+      } else if (message.state === "error") {
+        fail({ state: "error", message: message.message });
+      } else if (host === port) {
+        void setMcpStatus({ state: "running", url: message.url });
+      }
+    }
+  });
+  post({
+    type: "start",
+    protocol: MCP_BRIDGE_PROTOCOL,
+    port: settings.port,
+    token: settings.token,
+    version: chrome.runtime.getManifest().version,
+    instructions: MCP_INSTRUCTIONS,
+    tools: MCP_TOOLS,
+  });
+}
+
+function reconnect(quiet = false): Promise<void> {
+  queue = queue
+    .then(() => connect(quiet))
+    .catch((error) =>
+      setMcpStatus({
+        state: "error",
+        message: error instanceof Error ? error.message : String(error),
+      })
+    );
+  return queue;
 }
 
 export function startMcpBridge(): void {
-  chrome.alarms.onAlarm.addListener(async (alarm) => {
-    if (alarm.name !== MCP_BRIDGE_RECONNECT_ALARM) return;
-    const result = await chrome.storage.local.get(MCP_ENABLED_STORAGE_KEY);
-    if (result[MCP_ENABLED_STORAGE_KEY] === true) connect();
-  });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[MCP_ENABLED_STORAGE_KEY]) {
-      setEnabled(changes[MCP_ENABLED_STORAGE_KEY].newValue === true);
-    }
+    if (area === "local" && MCP_SETTINGS_STORAGE_KEY in changes) void reconnect();
   });
-  chrome.storage.local.get(MCP_ENABLED_STORAGE_KEY).then((result) => {
-    setEnabled(result[MCP_ENABLED_STORAGE_KEY] === true);
+  chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+    if (message?.type !== MCP_RECONNECT_MESSAGE) return;
+    void reconnect(message.quiet === true).then(() => respond({ ok: true }));
+    return true;
   });
+  void reconnect();
 }

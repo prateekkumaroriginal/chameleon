@@ -1,51 +1,85 @@
-// Messages exchanged between the local MCP server and the extension's
-// background worker. Kept free of chrome/DOM/Node APIs so both sides can import it.
+// Shared by the extension and the native MCP host. Keep this module free of
+// browser and Node APIs so both builds can import it.
 
-export const BRIDGE_METHODS = [
-  "getActiveTab",
-  "listRules",
-  "getRule",
-  "createRule",
-  "updateRule",
-  "archiveRule",
-  "restoreRule",
-  "deleteRule",
-  "listPalettes",
-  "getPalette",
-  "createPalette",
-  "updatePalette",
-  "archivePalette",
-  "restorePalette",
-  "deletePalette",
-] as const;
+import {
+  MCP_NATIVE_CHUNK_SIZE,
+  MCP_NATIVE_MESSAGE_LIMIT,
+  MCP_SETUP_GLOBAL,
+} from "../config.ts";
 
-export type BridgeMethod = (typeof BRIDGE_METHODS)[number];
+export type McpEmbeddedSetup = { extensionId: string; host: string };
 
-export interface BridgeRequest {
-  type: "request";
-  id: number;
-  method: BridgeMethod;
-  params: Record<string, unknown>;
+/** Builds the standalone setup script: the installer with the helper and extension ID embedded. */
+export function createMcpSetupScript(installer: string, setup: McpEmbeddedSetup) {
+  return `globalThis.${MCP_SETUP_GLOBAL} = ${JSON.stringify(setup)};\n${installer}`;
 }
 
-export interface BridgeResponse {
-  type: "response";
-  id: number;
-  ok: boolean;
-  result?: unknown;
-  error?: string;
+export function readMcpEmbeddedSetup(scope: object): McpEmbeddedSetup | undefined {
+  const value = (scope as Record<string, unknown>)[MCP_SETUP_GLOBAL] as
+    | Partial<McpEmbeddedSetup>
+    | undefined;
+  return typeof value?.extensionId === "string" && typeof value.host === "string"
+    ? { extensionId: value.extensionId, host: value.host }
+    : undefined;
 }
 
-export interface BridgePing {
-  type: "ping";
+export type McpToolDefinition = {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+};
+
+export type McpToolResult = {
+  content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+export type ExtensionToHostMessage =
+  | {
+      type: "start";
+      protocol: number;
+      port: number;
+      token: string;
+      version: string;
+      instructions: string;
+      tools: McpToolDefinition[];
+    }
+  | { type: "result"; id: number; result: McpToolResult };
+
+export type HostToExtensionMessage =
+  | { type: "status"; protocol: number; state: "listening"; url: string }
+  | { type: "status"; protocol: number; state: "error"; message: string }
+  | { type: "call"; id: number; name: string; arguments: Record<string, unknown> }
+  | { type: "chunk"; id: number; index: number; total: number; data: string };
+
+export function splitNativeMessage(
+  message: HostToExtensionMessage,
+  id: number,
+  size = MCP_NATIVE_CHUNK_SIZE,
+): HostToExtensionMessage[] {
+  const text = JSON.stringify(message);
+  if (new TextEncoder().encode(text).length <= MCP_NATIVE_MESSAGE_LIMIT) return [message];
+  const total = Math.ceil(text.length / size);
+  return Array.from({ length: total }, (_, index) => ({
+    type: "chunk" as const,
+    id,
+    index,
+    total,
+    data: text.slice(index * size, (index + 1) * size),
+  }));
 }
 
-export type ExtensionToServerMessage = BridgeResponse | BridgePing;
-export type ServerToExtensionMessage = BridgeRequest;
-
-export function isBridgeMethod(value: unknown): value is BridgeMethod {
-  return (
-    typeof value === "string" &&
-    (BRIDGE_METHODS as readonly string[]).includes(value)
-  );
+export function createChunkAssembler() {
+  const pending = new Map<number, string[]>();
+  return (chunk: Extract<HostToExtensionMessage, { type: "chunk" }>): unknown => {
+    const parts = pending.get(chunk.id) ?? [];
+    parts[chunk.index] = chunk.data;
+    pending.set(chunk.id, parts);
+    if (parts.filter((part) => part !== undefined).length < chunk.total) return undefined;
+    pending.delete(chunk.id);
+    return JSON.parse(parts.join(""));
+  };
 }

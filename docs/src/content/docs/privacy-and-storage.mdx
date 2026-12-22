@@ -26,9 +26,11 @@ It also stores palette data:
 - Archived state.
 - Created and updated timestamps.
 
+If you use the [MCP server](/mcp/), Chameleon also stores its on/off state, port, and access token.
+
 ## Where It Is Stored
 
-Rules are saved under the local storage key `chameleon_rules`. Palettes are saved under `chameleon_palettes`. The docs theme preference and extension theme preference use their own local preference keys.
+Rules are saved under the local storage key `chameleon_rules`. Palettes are saved under `chameleon_palettes`. MCP server settings are saved under `chameleon_mcp_settings`. The docs theme preference and extension theme preference use their own local preference keys.
 
 This data is stored by Chrome for the extension. Chameleon reads it when showing the popup, rendering the options page, and applying styles to websites.
 
@@ -49,7 +51,7 @@ The content script also listens for local storage changes, so edits can update o
 The current implementation does not:
 
 - Send saved CSS to a Chameleon server.
-- Talk to anything except the optional local [MCP server](/mcp/), which runs on your own computer, and only after you turn on Agent access in the options page.
+- Talk to anything except the optional local [MCP server](/mcp/), which runs on your own computer, and only after you turn it on from the Agents page.
 - Sync rules between browsers by itself.
 - Apply archived rules or archived palettes.
 - Apply disabled rules or disabled palettes.

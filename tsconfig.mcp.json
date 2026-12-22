@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["mcp", "src/config.ts", "src/mcp/protocol.ts"]
+  "include": ["mcp-host", "src/config.ts", "src/mcp/protocol.ts"]
 }
